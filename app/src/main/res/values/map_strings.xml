@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pick_on_map">Pick on map</string>
+    <string name="map_tap_hint">Tap the map to place the pin.</string>
+    <string name="map_loading">Loading map…</string>
+    <string name="map_slow">The map is taking longer to load. Check your connection or return to enter coordinates.</string>
+    <string name="map_not_configured">This build has no map key. Enter coordinates or use your current location.</string>
+    <string name="use_map_location">Use this location</string>
+</resources>

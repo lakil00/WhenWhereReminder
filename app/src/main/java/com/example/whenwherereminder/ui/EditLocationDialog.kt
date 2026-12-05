@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.example.whenwherereminder.BuildConfig
 import com.example.whenwherereminder.R
 import com.example.whenwherereminder.domain.model.SavedLocation
 import com.google.android.gms.location.CurrentLocationRequest
@@ -44,6 +45,7 @@ internal fun EditLocationDialog(
     var radius by rememberSaveable { mutableStateOf((existing?.radiusMeters ?: 250).toString()) }
     var error by rememberSaveable { mutableStateOf<Int?>(null) }
     var pendingFix by rememberSaveable { mutableStateOf(false) }
+    var pickingOnMap by rememberSaveable { mutableStateOf(false) }
     var locating by remember { mutableStateOf(false) }
 
     DisposableEffect(activity, pendingFix, access.precise, access.locationEnabled) {
@@ -90,6 +92,23 @@ internal fun EditLocationDialog(
         }
     }
 
+    if (pickingOnMap) {
+        LocationMapPicker(
+            initialLatitude = latitude.trim().toDoubleOrNull(),
+            initialLongitude = longitude.trim().toDoubleOrNull(),
+            initialRadius = radius,
+            onDismiss = { pickingOnMap = false },
+            onConfirm = { point, meters ->
+                latitude = point.latitude.toString()
+                longitude = point.longitude.toString()
+                radius = meters.toString()
+                error = null
+                pickingOnMap = false
+            },
+        )
+        return
+    }
+
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(stringResource(if (existing == null) R.string.add_location else R.string.edit_location)) },
@@ -121,6 +140,19 @@ internal fun EditLocationDialog(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(stringResource(if (locating) R.string.locating else R.string.use_current_location))
+                }
+                OutlinedButton(
+                    onClick = {
+                        when {
+                            !BuildConfig.MAPS_CONFIGURED -> error = R.string.map_not_configured
+                            !access.playServicesAvailable -> error = R.string.play_services_unavailable
+                            else -> pickingOnMap = true
+                        }
+                    },
+                    enabled = !busy && !locating,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.pick_on_map))
                 }
                 OutlinedTextField(
                     value = latitude,

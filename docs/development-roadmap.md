@@ -30,4 +30,6 @@ On a USB-connected Samsung SM-S948B running Android 17 (API 37), five standard i
 
 - [x] Show all reminders in a single list with a floating add button.
 - [x] Update the application and status bar icons, and use a consistent light and dark palette.
-- [ ] Select the map provider, then add pin placement and radius preview to the existing location editor.
+- [x] Select Google Maps for the map picker.
+- [x] Verify pin placement, radius preview, and saved locations on the Android 17 emulator. Version 0.2.0 debug assembly, JVM tests, and lint passed. Emulator instrumentation passed six tests, including the live map picker, and skipped three opt-in tests.
+- [x] Install and launch version 0.2.0 on the physical phone. The product owner confirmed the map picker worked.

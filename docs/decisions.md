@@ -30,10 +30,10 @@ The owner selected a persistent monitoring notification and accepted battery use
 
 The geofencing baseline posted after about 4 minutes 28 seconds in one screen-off emulator run. Reboot restored schedules, but the baseline did not post with the default GPS injection when fused fixes were unavailable. A test location provider allowed it to post after reboot. These observations support testing a visible monitoring option and do not establish guaranteed delivery or timing.
 
-## Map-based place selection proposal
+## Use Google Maps for map-based place selection
 
 The next location editor should offer a map picker alongside device location and manual entry. Tapping the map places a pin and draws the saved radius. Confirmation returns coordinates to the existing editor; the app saves the user's label, coordinates, and radius to Room.
 
-Google Maps Compose is the lowest-integration option for a map-only picker. Native Maps SDK map loads are listed as unlimited under the Maps SDK SKU, although a billing-enabled project and restricted Android API key are required. Keep Places, Geocoding, and Street View outside the initial scope. The SDK collects request metadata and can collect map interactions. Key restrictions should bind the application ID and signing certificate. Provider approval is pending.
+Google Maps Compose is the lowest-integration option for a map-only picker. Native Maps SDK map loads are listed as unlimited under the Maps SDK SKU, although a billing-enabled project and restricted Android API key are required. Keep Places, Geocoding, and Street View outside the initial scope. The SDK collects request metadata and can collect map interactions. Key restrictions should bind the application ID and signing certificate. The owner approved Google Maps. Gradle reads `MAPS_API_KEY` from the ignored `secrets.properties` file and passes it to the Android manifest. The APK contains the client key, so keep its restriction to Maps SDK for Android and the authorized package and signing certificates. Map browsing requires internet access and does not request device location permissions.
 
 MapLibre Compose offers a provider-independent renderer. Choose separately licensed hosted tiles or a local map dataset. The public OpenStreetMap raster tiles have attribution, caching, and usage requirements and prohibit offline bulk downloading. An offline dataset increases preparation and update work but can keep map viewing local. Preserve the existing local reminder evaluation and location entry paths with either choice.

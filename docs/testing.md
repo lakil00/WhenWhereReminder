@@ -66,3 +66,11 @@ On Android 17, rebooting after arming a future reminder produced the monitoring-
 For reboot, run `EmulatorBackgroundTest#prepareRestorationProbe` with `-e restorationProbe prepare`. Reboot the emulator and unlock to the launcher without opening the app. Verify a monitoring-resume prompt and intact reminder state. If Android does not restart the service automatically, resume it from the visible app. Run `-e restorationProbe cleanup` afterward. An additional Android 17 run confirmed the running foreground service returned in a different process after a debug-UID process kill without force-stop. Revoking precise location removed the foreground service and its ongoing notification. Tapping Resume monitoring opened the prompt for precise access. Revoking notification permission in a separate armed run also removed the service and ongoing notification. Permissions were restored and the test reminder was removed afterward. The system's Active apps stop control remains a separate acceptance case.
 
 The product owner reported that the physical Android 17 walking scenario passed: one reminder notification arrived approximately 20 seconds after entering the radius during the configured window. This is one real-world entry observation.
+
+## Google Maps picker
+
+Use an Android emulator with Google Play services, internet access, and a Maps SDK for Android key authorized for the debug application ID and signing certificate. Put the key in the root `secrets.properties` as `MAPS_API_KEY`. Confirm Git excludes the file with `git check-ignore secrets.properties`.
+
+Install the debug app and instrumented test APKs on the emulator. Run `LocationMapPickerTest#selectsPinAndSavesRadius` with the instrumentation argument `-e liveMap true`. This test waits for the SDK's map-loaded callback, taps the map, changes the radius, and verifies the saved Room record. Also inspect visible tiles, pin and circle, and verify cancel preserves the edit draft. Validate on a physical phone only after emulator acceptance.
+
+Version 0.2.0 installed and launched on a USB-connected Samsung SM-S948B. The product owner confirmed the map picker worked on the phone.
