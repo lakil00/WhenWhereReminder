@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
@@ -28,8 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.whenwherereminder.R
-import com.example.whenwherereminder.domain.engine.TimeWindow
-import java.time.ZoneId
+import com.example.whenwherereminder.trigger.MonitoringControl
 
 private const val REMINDERS = "reminders"
 private const val LOCATIONS = "locations"
@@ -43,12 +43,14 @@ internal fun ReminderApp(activity: ComponentActivity, model: ReminderViewModel) 
     val operation by model.operation.collectAsState()
     val request by model.openReminder.collectAsState()
     val accessRefresh by model.accessRefresh.collectAsState()
+    val monitoring by MonitoringControl.state.collectAsState()
 
     var screen by rememberSaveable { mutableStateOf(REMINDERS) }
     var reminderId by rememberSaveable { mutableStateOf<Long?>(null) }
     var locationEditorId by rememberSaveable { mutableStateOf<Long?>(null) }
     var newlySavedLocationId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showSetup by rememberSaveable { mutableStateOf(false) }
+    var monitoringError by rememberSaveable { mutableStateOf(false) }
     var missingReminder by rememberSaveable { mutableStateOf(false) }
     val access = rememberReminderAccess(activity, accessRefresh, model::refreshAccess)
 
@@ -123,6 +125,34 @@ internal fun ReminderApp(activity: ComponentActivity, model: ReminderViewModel) 
         Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 680.dp).fillMaxSize()) {
                 if (operation.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (screen == REMINDERS) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        val status = when (monitoring) {
+                            MonitoringControl.State.Stopped -> R.string.monitoring_off
+                            MonitoringControl.State.Starting -> R.string.monitoring_starting
+                            MonitoringControl.State.Waiting -> R.string.monitoring_waiting
+                            MonitoringControl.State.Locating -> R.string.monitoring_active
+                            MonitoringControl.State.NeedsResume -> R.string.monitoring_resume_detail
+                        }
+                        Text(stringResource(status))
+                        when (monitoring) {
+                            MonitoringControl.State.Starting -> Unit
+                            MonitoringControl.State.Waiting, MonitoringControl.State.Locating ->
+                                TextButton(onClick = { MonitoringControl.stop(activity) }) {
+                                    Text(stringResource(R.string.monitoring_stop))
+                                }
+                            else -> Button(onClick = {
+                                when {
+                                    !access.ready -> showSetup = true
+                                    !MonitoringControl.start(activity) -> monitoringError = true
+                                }
+                            }) {
+                                Text(stringResource(if (monitoring == MonitoringControl.State.NeedsResume)
+                                    R.string.monitoring_resume else R.string.monitoring_start))
+                            }
+                        }
+                    }
+                }
                 when (screen) {
                     LOCATIONS -> SavedLocationsScreen(
                         locations = locations,
@@ -185,23 +215,17 @@ internal fun ReminderApp(activity: ComponentActivity, model: ReminderViewModel) 
         }
     }
     if (showSetup) {
-        val zone = ZoneId.systemDefault()
-        val now = System.currentTimeMillis()
-        val upcoming = reminders.orEmpty().count { reminder ->
-            reminder.enabled && !reminder.completed && !reminder.notified &&
-                TimeWindow.resolve(reminder.date, reminder.startTime, reminder.endTime, zone)
-                    ?.endMillis?.let { it > now } == true
-        }
-        ReminderSetupDialog(
-            access = access,
-            geofenceLimitExceeded = upcoming > 100,
-            onDismiss = { showSetup = false },
-        )
+        ReminderSetupDialog(access = access, onDismiss = { showSetup = false })
     }
-    val error = operation.message ?: R.string.reminder_missing.takeIf { missingReminder }
+    val error = operation.message ?: when {
+        monitoringError -> R.string.monitoring_start_error
+        missingReminder -> R.string.reminder_missing
+        else -> null
+    }
     error?.let { message ->
         val dismiss = {
             missingReminder = false
+            monitoringError = false
             model.clearOperation()
         }
         AlertDialog(

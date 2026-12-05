@@ -34,18 +34,17 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import com.example.whenwherereminder.R
+import com.example.whenwherereminder.trigger.MonitoringNotifications
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 
 internal data class ReminderAccess(
     val precise: Boolean,
-    val background: Boolean,
     val notificationsEnabled: Boolean,
     val locationEnabled: Boolean,
     val playServicesAvailable: Boolean,
     val backgroundRestricted: Boolean,
     val requestPrecise: () -> Unit,
-    val requestBackground: () -> Unit,
     val requestNotifications: () -> Unit,
     val openLocationSettings: () -> Unit,
     val openAppSettings: () -> Unit,
@@ -53,7 +52,7 @@ internal data class ReminderAccess(
     val prompt: PermissionPrompt?,
 ) {
     val ready: Boolean
-        get() = precise && background && notificationsEnabled && locationEnabled &&
+        get() = precise && notificationsEnabled && locationEnabled &&
             playServicesAvailable && !backgroundRestricted
 }
 
@@ -61,18 +60,12 @@ internal data class PermissionPrompt(
     @param:StringRes val title: Int,
     @param:StringRes val message: Int,
     @param:StringRes val actionLabel: Int,
-    val backgroundOptionLabel: String?,
     val confirm: () -> Unit,
     val dismiss: () -> Unit,
 )
 
 private enum class AccessRequest(val permission: String, val title: Int, val explanation: Int) {
     Precise(Manifest.permission.ACCESS_FINE_LOCATION, R.string.precise_location, R.string.precise_explanation),
-    Background(
-        Manifest.permission.ACCESS_BACKGROUND_LOCATION,
-        R.string.background_location,
-        R.string.background_explanation,
-    ),
     Notifications(
         Manifest.permission.POST_NOTIFICATIONS,
         R.string.notifications,
@@ -106,7 +99,6 @@ internal fun rememberReminderAccess(
 
         val prompt = pending?.let { request ->
             val showSettings = when {
-                request == AccessRequest.Background && Build.VERSION.SDK_INT >= 30 -> true
                 request == AccessRequest.Notifications && Build.VERSION.SDK_INT < 33 -> true
                 request == AccessRequest.Notifications && activity.hasPermission(request.permission) -> true
                 else -> requests.getBoolean(request.name, false) &&
@@ -116,11 +108,6 @@ internal fun rememberReminderAccess(
                 title = request.title,
                 message = request.explanation,
                 actionLabel = if (showSettings) R.string.open_settings else R.string.continue_label,
-                backgroundOptionLabel = if (request == AccessRequest.Background && Build.VERSION.SDK_INT >= 30) {
-                    activity.packageManager.backgroundPermissionOptionLabel.toString()
-                } else {
-                    null
-                },
                 dismiss = { pending = null },
                 confirm = {
                     pending = null
@@ -130,7 +117,7 @@ internal fun rememberReminderAccess(
                         } else {
                             openAppSettings()
                         }
-                    } else if (request != AccessRequest.Background || activity.hasPermission(Manifest.permission.ACCESS_FINE_LOCATION)) {
+                    } else {
                         requests.edit().putBoolean(request.name, true).apply()
                         if (request == AccessRequest.Precise) {
                             foregroundRequest.launch(
@@ -146,13 +133,11 @@ internal fun rememberReminderAccess(
 
         ReminderAccess(
             precise = state.precise,
-            background = state.background,
             notificationsEnabled = state.notificationsEnabled,
             locationEnabled = state.locationEnabled,
             playServicesAvailable = state.playServicesAvailable,
             backgroundRestricted = state.backgroundRestricted,
             requestPrecise = { pending = AccessRequest.Precise },
-            requestBackground = { if (state.precise) pending = AccessRequest.Background },
             requestNotifications = { pending = AccessRequest.Notifications },
             openLocationSettings = { activity.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
             openAppSettings = ::openAppSettings,
@@ -164,7 +149,6 @@ internal fun rememberReminderAccess(
 
 private data class AccessState(
     val precise: Boolean,
-    val background: Boolean,
     val notificationsEnabled: Boolean,
     val locationEnabled: Boolean,
     val playServicesAvailable: Boolean,
@@ -173,16 +157,9 @@ private data class AccessState(
 
 private fun readAccess(activity: ComponentActivity): AccessState {
     val precise = activity.hasPermission(Manifest.permission.ACCESS_FINE_LOCATION)
-    val channelBlocked = Build.VERSION.SDK_INT >= 26 &&
-        activity.getSystemService(NotificationManager::class.java)
-            ?.getNotificationChannel(REMINDER_CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE
+    val channelBlocked = Build.VERSION.SDK_INT >= 26 && activity.blockedNotificationChannel() != null
     return AccessState(
         precise = precise,
-        background = if (Build.VERSION.SDK_INT >= 29) {
-            activity.hasPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
-        } else {
-            precise
-        },
         notificationsEnabled = NotificationManagerCompat.from(activity).areNotificationsEnabled() &&
             !channelBlocked,
         locationEnabled = activity.getSystemService(LocationManager::class.java)?.let {
@@ -200,9 +177,8 @@ private fun Context.hasPermission(permission: String): Boolean =
 
 @androidx.annotation.RequiresApi(26)
 private fun ComponentActivity.openNotificationSettings() {
-    val channelBlocked = getSystemService(NotificationManager::class.java)
-        ?.getNotificationChannel(REMINDER_CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE
-    val action = if (channelBlocked && NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+    val blockedChannel = blockedNotificationChannel()
+    val action = if (blockedChannel != null && NotificationManagerCompat.from(this).areNotificationsEnabled()) {
         Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS
     } else {
         Settings.ACTION_APP_NOTIFICATION_SETTINGS
@@ -210,12 +186,18 @@ private fun ComponentActivity.openNotificationSettings() {
     startActivity(Intent(action).apply {
         putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
         if (action == Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS) {
-            putExtra(Settings.EXTRA_CHANNEL_ID, REMINDER_CHANNEL)
+            putExtra(Settings.EXTRA_CHANNEL_ID, blockedChannel)
         }
     })
 }
 
-private const val REMINDER_CHANNEL = "reminders"
+@androidx.annotation.RequiresApi(26)
+private fun ComponentActivity.blockedNotificationChannel(): String? {
+    val manager = getSystemService(NotificationManager::class.java)
+    return listOf("reminders", MonitoringNotifications.CHANNEL).firstOrNull {
+        manager?.getNotificationChannel(it)?.importance == NotificationManager.IMPORTANCE_NONE
+    }
+}
 
 @Composable
 internal fun PermissionRationaleDialog(prompt: PermissionPrompt) {
@@ -223,10 +205,7 @@ internal fun PermissionRationaleDialog(prompt: PermissionPrompt) {
         onDismissRequest = prompt.dismiss,
         title = { Text(stringResource(prompt.title)) },
         text = {
-            val message = prompt.backgroundOptionLabel?.let {
-                stringResource(R.string.background_explanation_settings, it)
-            } ?: stringResource(prompt.message)
-            Text(message)
+            Text(stringResource(prompt.message))
         },
         confirmButton = {
             TextButton(onClick = prompt.confirm) { Text(stringResource(prompt.actionLabel)) }
@@ -240,7 +219,6 @@ internal fun PermissionRationaleDialog(prompt: PermissionPrompt) {
 @Composable
 internal fun ReminderSetupDialog(
     access: ReminderAccess,
-    geofenceLimitExceeded: Boolean,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
@@ -267,18 +245,11 @@ internal fun ReminderSetupDialog(
                 }
                 if (!access.precise) {
                     TextButton(onClick = access.requestPrecise) { Text(stringResource(R.string.grant_precise_location)) }
-                } else if (!access.background) {
-                    TextButton(onClick = access.requestBackground) {
-                        Text(stringResource(R.string.grant_background_location))
-                    }
                 }
                 if (!access.notificationsEnabled) {
                     TextButton(onClick = access.requestNotifications) {
                         Text(stringResource(R.string.enable_notifications))
                     }
-                }
-                if (geofenceLimitExceeded) {
-                    Text(stringResource(R.string.geofence_limit))
                 }
                 Text(stringResource(R.string.delivery_may_be_delayed))
             }

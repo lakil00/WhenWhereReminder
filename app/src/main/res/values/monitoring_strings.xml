@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="monitoring_channel">Location monitoring</string>
+    <string name="monitoring_title">Reminder monitoring is on</string>
+    <string name="monitoring_off">Location monitoring is off.</string>
+    <string name="monitoring_starting">Starting location monitoring…</string>
+    <string name="monitoring_waiting">Waiting for an eligible reminder window.</string>
+    <string name="monitoring_active">Monitoring location for active reminders.</string>
+    <string name="monitoring_start">Start monitoring</string>
+    <string name="monitoring_stop">Stop monitoring</string>
+    <string name="monitoring_resume">Resume monitoring</string>
+    <string name="monitoring_resume_detail">Monitoring stopped. Open the app to resume.</string>
+    <string name="monitoring_start_error">Monitoring could not start. Check location and notification settings.</string>
+</resources>

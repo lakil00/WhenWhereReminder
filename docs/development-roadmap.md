@@ -8,7 +8,13 @@
 - [x] Implement geofences, window alarms, native notifications, and revision-aware duplicate prevention.
 - [x] Implement progressive permissions, diagnostics, reboot restoration, and deferred reconciliation.
 - [x] Set app version 0.1.0. Build the debug APK, run lint and JVM tests, and run connected tests on a physical phone.
-- [ ] Observe a real geofence crossing, screen-off window-start delivery, and reminder restoration after reboot on a physical phone.
+- [x] Select a visible location foreground service as the next monitoring design.
+- [x] Implement user-controlled monitoring, an ongoing service notification, and a stop action.
+- [x] Limit location updates to eligible windows and integrate fresh fixes with the existing rule engine.
+- [x] Verify screen-off radius entry, an already-inside window start, and the notification stop action on the emulator with synthetic location input.
+- [x] Verify the monitoring resume prompt after reboot on the emulator.
+- [x] Verify precise-location and notification permission revocation, and non-force-stop process death on the emulator.
+- [x] Verify real entry and delivery during an active window on a physical phone after emulator acceptance.
 
 ## Toolchain
 

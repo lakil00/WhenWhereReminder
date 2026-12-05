@@ -2,7 +2,7 @@
 
 Right time. Right place.
 
-A personal Android app for reminders that require both a local date and time window and presence within a target location. Create reminders with a time window, select or save a location, and manage reminder permissions from the list. See the testing guide for current verification and Android delivery limits.
+A personal Android app for reminders that require both a local date and time window and presence within a target location. Create reminders with a time window, select or save a location, then choose Start monitoring on the list. An ongoing notification shows whether monitoring is waiting or checking location. Use Stop monitoring from the app or the notification. See the testing guide for current verification and Android delivery limits.
 
 Open the project in Android Studio and sync Gradle. Use the IDE's Gradle JDK, or set JAVA_HOME to the installed JDK for the terminal session.
 

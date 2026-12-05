@@ -13,6 +13,7 @@ import com.example.whenwherereminder.data.local.RoomReminderRepository
 import com.example.whenwherereminder.domain.model.Reminder
 import com.example.whenwherereminder.domain.model.SavedLocation
 import com.example.whenwherereminder.trigger.ReminderRuntime
+import com.example.whenwherereminder.trigger.MonitoringControl
 import com.google.android.gms.location.CurrentLocationRequest
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
@@ -53,7 +54,7 @@ class LiveLocationTest {
         val runtime = ReminderRuntime(context)
         val locationIds = mutableListOf<Long>()
         val reminderIds = mutableListOf<Long>()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             try {
                 val token = CancellationTokenSource()
                 val fix = try {
@@ -89,13 +90,14 @@ class LiveLocationTest {
                 val distantLongitude = if (fix.longitude >= 0) fix.longitude - 180 else fix.longitude + 180
                 val distant = create("Live test distant", -fix.latitude, distantLongitude)
                 val nearby = create("Live test nearby", fix.latitude, fix.longitude)
-                runtime.reconcile()
+                scenario.onActivity { check(MonitoringControl.start(it)) }
                 withTimeout(45_000) {
                     while (manager.activeNotifications.none { it.tag == "reminder:$nearby:1" }) delay(100)
                 }
                 assertFalse(requireNotNull(repository.getReminder(distant)).notified)
                 assertFalse(manager.activeNotifications.any { it.tag == "reminder:$distant:1" })
             } finally {
+                MonitoringControl.stop(context)
                 for (id in reminderIds) {
                     manager.activeNotifications.filter { it.tag == "reminder:$id:1" }
                         .forEach { manager.cancel(it.tag, it.id) }

@@ -10,9 +10,25 @@ Cover the four time/location combinations, duplicate prevention, completed and d
 
 Use a Google Play system image and inject synthetic coordinates through Extended Controls. Install the APK using Android Studio or ADB. Exercise reminder and saved-location CRUD, relaunch persistence, permission denial and revocation, and notification tap and completion actions. Simulate entry before, during, and after a window and confirm repeated entry yields one alert.
 
+## Historical Android 17 geofencing experiment
+
+The commands and modes in this historical section describe the previous APK and are retained as evidence. Use a Google Play AVD. Keep precise location and notifications granted in each case. Run `EmulatorBackgroundTest` with the instrumentation argument `backgroundCase` set to `denied`, `granted`, or `window`. This test only runs when selected explicitly on an emulator. It deletes its test records after the observation.
+
+- For `denied` and `granted`, start outside the 250 m test radius with `adb -s emulator-5554 emu geo fix 103.84 1.29`. Keep injecting the outside coordinate for at least 45 seconds before starting the test to age out the previous cached fix. When logcat shows `WWRBackgroundProbe: BACKGROUND_READY` and the launcher is the resumed activity, inject `103.83 1.29` repeatedly. Set background location to the corresponding value before starting each case.
+- For `window`, grant background location and keep injecting `103.83 1.29` before and after the window starts. The test creates the reminder with a start 90 seconds in the future.
+- Observe `BACKGROUND_RESULT` and, if applicable, `FOREGROUND_RESULT` in logcat. The test opens the app after a background timeout to determine whether foreground reconciliation posts the reminder. The screen stays on and the instrumented process remains alive.
+
+On Android 17 with background location denied, the background entry condition produced no notification within 60 seconds. Reopening the app posted it about five seconds later. With background location granted, a repeat entry run produced no background notification within 180 seconds. Reopening the app posted it about five seconds later. The first granted entry run was excluded because the notification appeared before the app went to the background. With background location granted and the emulator continuously inside, the window-start case posted from the background approximately 71 seconds after the configured start. Broadcast history showed the geofence broadcast around the app reopen, approximately 184 seconds after the inside fix was first injected. It showed the window alarm broadcast about 66 seconds after the configured start, followed by notification delivery about five seconds later. A subsequent screen-off run used a seven-minute observation with background location granted. Registration succeeded before the launcher resumed. The emulator reported Dozing before entering the radius at 13:53:39. Evaluation started at 13:58:03, followed by a fused fix, an ENTER callback, and notification posting at 13:58:07, about 4 minutes 28 seconds after entry. The app remained in the background. Evaluation had already started when the ENTER callback arrived, so this run does not attribute the notification to the callback alone.
+
+### Reboot recovery probe
+
+Run `EmulatorBackgroundTest#prepareRestorationProbe` with `-e restorationProbe prepare` on the emulator. Use the emitted reminder ID to identify its notification tag. Reboot the emulator, unlock it to the launcher, and keep injecting the inside coordinate. Leave the app closed. Check the trace for registration, the window alarm, location availability, and posting. Run the same instrumented method with `-e restorationProbe cleanup` afterward.
+
+Before enabling initial ENTER callbacks on registration, reboot recovery restored a geofence in about 31 seconds and delivered the window alarm about 30 seconds after the scheduled start. Both bounded fused location requests returned no fix, so the active reminder did not post a notification during the observation.
+
 ## Physical device
 
-Install the debug APK on a supported Google Play services phone with USB debugging enabled. Grant precise foreground location, background location, and notifications through the app and Android settings. Test real movement across the radius with the screen off and the app backgrounded. Test starting a window while already inside, creating a reminder while inside, process death without force-stop, reboot and unlock, and deleting or editing an armed reminder. Record expected and observed outcomes, Android version, permission state, and approximate delivery delay. Keep personal coordinates out of the repository.
+Install the debug APK on a supported Google Play services phone with USB debugging enabled. Grant precise location and notifications through the app and Android settings, then select Start monitoring. Test real movement across the radius with the screen off and the app backgrounded. Test starting a window while already inside, creating a reminder while inside, process death without force-stop, reboot and unlock, and deleting or editing an armed reminder. Record expected and observed outcomes, Android version, permission state, and approximate delivery delay. Keep personal coordinates out of the repository.
 
 ## Android limitations
 
@@ -20,7 +36,7 @@ Force-stop can suppress scheduled work and callbacks until the app is manually r
 
 ## Opt-in live-location check
 
-Unlock the USB-connected phone and turn on location services. Run the commands below to compare two active reminders, one centered on the current fix and one far away. The test uses foreground location, grants the app precise location and notifications if needed, then removes its test reminders and saved locations. Geofence crossing and background delivery are covered by the physical acceptance sequence.
+Unlock the USB-connected phone and turn on location services. Run the commands below to compare two active reminders, one centered on the current fix and one far away. The test grants precise location and notifications if needed, starts the service from a visible activity, then stops it and removes its test records. Geofence crossing and background delivery are covered by the physical acceptance sequence.
 
 ```powershell
 .\gradlew.bat :app:assembleDebug :app:assembleDebugAndroidTest
@@ -32,12 +48,21 @@ adb -d shell am instrument -w -r -e liveLocation true -e class com.example.whenw
 ## Physical-device acceptance sequence
 
 1. Install the debug APK and open the app. Create a saved location with a synthetic latitude and longitude, then create, edit, disable, re-enable, and complete a reminder. Relaunch the app and verify the records. Delete the reminder before deleting its saved location.
-2. Grant notification access, precise foreground location, and background location separately in the app. Save a location using a current fix. Create a reminder for that location with the current time inside its window. Check the title, description, and location in the notification. Verify the tap opens the corresponding reminder and repeat with a second reminder to test the completion action.
+2. Grant notification access and precise location in the app, then select Start monitoring. Save a location using a current fix. Create a reminder for that location with the current time inside its window. Check the title, description, and location in the notification. Verify the tap opens the corresponding reminder and repeat with a second reminder to test the completion action.
 3. Create a reminder targeting a place you can walk to safely. Enter it before the window and verify silence. Stay inside through the start with the screen off. Record if and when the notification arrives. Exit and re-enter to check duplicate suppression.
-4. Repeat with entry during the window and outside the window. For reboot recovery, create a future reminder, reboot and unlock before its start, and enter its radius with the app closed.
-5. Revoke background location and notification access in turn and verify the app displays the relevant diagnostics. Restore the permissions after testing.
+4. Repeat with entry during the window and outside the window. For reboot recovery, create a future reminder with monitoring enabled, reboot, unlock, and verify the resume prompt and persisted reminder. Resume monitoring from the app before testing entry.
+5. Revoke precise location and notification access in turn and verify the app displays the relevant diagnostics. Restore the permissions after testing.
 
 Geofence registration is limited to the first 100 eligible reminders ordered by window start. Other reminders can still be evaluated by window checks and deferred reconciliation. A window shorter than the system's alarm delay can pass without an evaluation. A reminder may be missed if the process dies after the app claims delivery in SQLite and before Android accepts the notification.
 
+## Foreground monitoring acceptance
 
-[System Notification] Background shell session 'shell-17' (`adb -d install -r app/build/outputs/apk/debug/app-debug.apk...`) finished with exit status 0. Full output was saved to `C:\Users\lakil\.android\studio\agent\conversations\WhenWhereReminder-e40800321f08610a7faaae96d9e473\f9242d86-e95f-44d0-87e4-a0d4fbda568a\session\agent\shell-logs\shell-17.log`. Call `interact_shell` with `sessionId="shell-17"` and `action="status"` if you need to inspect its final output.
+On the Android 17 Google Play emulator, both screen-off foreground-service probes passed with synthetic GPS, network, and fused provider input. The entry probe posted after an outside-to-inside move. The already-inside probe posted about one second after the configured window start. Both confirmed the ongoing notification was visible before backgrounding and its Stop monitoring action removed the notification. The standard emulator instrumented suite had five passing tests and three opt-in tests skipped, followed by the two explicit background probe runs.
+
+Use the debug APK on a Google Play emulator. Grant precise location and notifications. Run `EmulatorBackgroundTest#observeBackgroundDelivery` with `-e backgroundCase entry` while feeding a synthetic outside coordinate. After the `BACKGROUND_READY` marker, turn off the display and inject a position inside the radius. For `-e backgroundCase window`, feed the inside coordinate throughout. Both probes require an ongoing service notification, a matching reminder alert, and successful service shutdown via the notification action.
+
+On Android 17, rebooting after arming a future reminder produced the monitoring-resume notification while the launcher was still visible. This verifies the user-action recovery path and does not verify automatic restart or a subsequent physical arrival.
+
+For reboot, run `EmulatorBackgroundTest#prepareRestorationProbe` with `-e restorationProbe prepare`. Reboot the emulator and unlock to the launcher without opening the app. Verify a monitoring-resume prompt and intact reminder state. If Android does not restart the service automatically, resume it from the visible app. Run `-e restorationProbe cleanup` afterward. An additional Android 17 run confirmed the running foreground service returned in a different process after a debug-UID process kill without force-stop. Revoking precise location removed the foreground service and its ongoing notification. Tapping Resume monitoring opened the prompt for precise access. Revoking notification permission in a separate armed run also removed the service and ongoing notification. Permissions were restored and the test reminder was removed afterward. The system's Active apps stop control remains a separate acceptance case.
+
+The product owner reported that the physical Android 17 walking scenario passed: one reminder notification arrived approximately 20 seconds after entering the radius during the configured window. This is one real-world entry observation.

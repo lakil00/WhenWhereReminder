@@ -61,14 +61,10 @@
     <string name="operation_failed">The change could not be saved. Try again.</string>
     <string name="reminder_setup">Reminder setup</string>
     <string name="setup_needed">Background alerts need additional setup.</string>
-    <string name="setup_ready">Location and notification access are ready.</string>
+    <string name="setup_ready">Permissions are ready. Start monitoring from the reminder list.</string>
     <string name="precise_location">Precise location</string>
     <string name="precise_explanation">Allow precise location to check whether you are within a reminder radius or to save your current position.</string>
     <string name="grant_precise_location">Allow precise location</string>
-    <string name="background_location">Background location</string>
-    <string name="background_explanation">Allow location access all the time so reminders can detect arrival while the app is closed or the screen is off.</string>
-    <string name="background_explanation_settings">Open the app’s Location permission and choose “%1$s” so arrival reminders can work while the app is closed or the screen is off.</string>
-    <string name="grant_background_location">Allow background location</string>
     <string name="notifications">Notifications</string>
     <string name="notifications_explanation">Allow notifications to see a reminder when both its time and location conditions are met.</string>
     <string name="enable_notifications">Enable notifications</string>
@@ -76,6 +72,5 @@
     <string name="location_services_needed">Turn on device location to detect arrivals and use your current position.</string>
     <string name="play_services_unavailable">Google Play services are unavailable. Automatic location checks need Google Play services.</string>
     <string name="background_restricted">Android is restricting this app in the background. Check its battery settings to allow background reminders.</string>
-    <string name="delivery_may_be_delayed">Android may delay alerts while the phone is idle or battery restrictions apply.</string>
-    <string name="geofence_limit">Android can monitor up to 100 reminder locations at once. Additional reminders are checked during scheduled evaluations and may miss an arrival.</string>
+    <string name="delivery_may_be_delayed">Keep monitoring on for background reminders. Location availability and Android power controls can delay alerts.</string>
 </resources>

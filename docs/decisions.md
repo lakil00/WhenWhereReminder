@@ -23,3 +23,9 @@ An existing reminder retains its location name, coordinates, and radius when a s
 ## Claim delivery before posting
 
 Claim a reminder revision in Room before posting. Use a stable Android notification tag and release the claim on a reported delivery failure. Prefer suppressing duplicate alerts if the process dies after the claim and before Android accepts the notification. The completion action includes the revision and cannot complete a later edit.
+
+## Use a visible foreground location service for active monitoring
+
+The owner selected a persistent monitoring notification and accepted battery use associated with location checks during eligible windows. The service becomes the primary source of location evidence. The app keeps user consent, monitoring state, and its Stop monitoring action visible. Location remains local and fixes remain transient. This supersedes continuous reliance on geofence callbacks for arrival detection. The inexact window alarm and deferred repair decisions still apply to scheduling and recovery.
+
+The geofencing baseline posted after about 4 minutes 28 seconds in one screen-off emulator run. Reboot restored schedules, but the baseline did not post with the default GPS injection when fused fixes were unavailable. A test location provider allowed it to post after reboot. These observations support testing a visible monitoring option and do not establish guaranteed delivery or timing.

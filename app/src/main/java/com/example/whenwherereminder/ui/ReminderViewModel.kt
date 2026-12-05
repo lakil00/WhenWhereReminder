@@ -9,6 +9,7 @@ import com.example.whenwherereminder.data.local.RoomReminderRepository
 import com.example.whenwherereminder.domain.model.Reminder
 import com.example.whenwherereminder.domain.model.SavedLocation
 import com.example.whenwherereminder.trigger.ReminderRuntime
+import com.example.whenwherereminder.trigger.MonitoringControl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -33,6 +34,8 @@ internal class ReminderViewModel(application: Application) : AndroidViewModel(ap
 
     fun refreshAccess() {
         _accessRefresh.value += 1
+        MonitoringControl.restoreDisplay(getApplication<Application>())
+        MonitoringControl.requestRefresh()
         runtime.reconcile()
     }
 
