@@ -1,6 +1,6 @@
 # Verification
 
-Run `gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug` after meaningful changes. With an authorized USB device or running emulator, use `gradlew.bat :app:connectedDebugAndroidTest` for the Room and native notification tests. The notification test grants the app notification permission if needed and removes its synthetic records afterward.
+Run `gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug` after meaningful changes. With only the intended emulator connected, use `gradlew.bat :app:connectedDebugAndroidTest` for the Room and native notification tests. If a phone is also connected, target the emulator explicitly with `adb -s SERIAL`. The notification test grants the app notification permission if needed and removes its synthetic records afterward.
 
 ## Rule tests
 
@@ -32,7 +32,7 @@ Install the debug APK on a supported Google Play services phone with USB debuggi
 
 ## Android limitations
 
-Force-stop can suppress scheduled work and callbacks until the app is manually reopened. Doze, unavailable fixes, disabled location services, background geofence batching, inexact alarm delivery, and manufacturer battery policies can delay or prevent delivery. A delayed check may fall outside the window. Physical-device acceptance is pending until these scenarios are observed.
+Force-stop can suppress scheduled work and callbacks until the app is manually reopened. Doze, unavailable fixes, disabled location services, background geofence batching, inexact alarm delivery, and manufacturer battery policies can delay or prevent delivery. A delayed check may fall outside the window. The observed physical walking result is recorded below. Other device and operating-system scenarios require separate validation.
 
 ## Opt-in live-location check
 
@@ -53,7 +53,7 @@ adb -d shell am instrument -w -r -e liveLocation true -e class com.example.whenw
 4. Repeat with entry during the window and outside the window. For reboot recovery, create a future reminder with monitoring enabled, reboot, unlock, and verify the resume prompt and persisted reminder. Resume monitoring from the app before testing entry.
 5. Revoke precise location and notification access in turn and verify the app displays the relevant diagnostics. Restore the permissions after testing.
 
-Geofence registration is limited to the first 100 eligible reminders ordered by window start. Other reminders can still be evaluated by window checks and deferred reconciliation. A window shorter than the system's alarm delay can pass without an evaluation. A reminder may be missed if the process dies after the app claims delivery in SQLite and before Android accepts the notification.
+A window shorter than the system's alarm delay can pass without an evaluation. A reminder may be missed if the process dies after the app claims delivery in SQLite and before Android accepts the notification.
 
 ## Foreground monitoring acceptance
 
