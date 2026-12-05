@@ -33,3 +33,8 @@ On a USB-connected Samsung SM-S948B running Android 17 (API 37), five standard i
 - [x] Select Google Maps for the map picker.
 - [x] Verify pin placement, radius preview, and saved locations on the Android 17 emulator. Version 0.2.0 debug assembly, JVM tests, and lint passed. Emulator instrumentation passed six tests, including the live map picker, and skipped three opt-in tests.
 - [x] Install and launch version 0.2.0 on the physical phone. The product owner confirmed the map picker worked.
+
+## Local security checks
+
+- [x] Add a pre-push hook for credential patterns in Git history and Android Lint.
+- [ ] Add dependency vulnerability and APK scanning before public distribution.

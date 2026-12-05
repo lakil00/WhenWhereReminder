@@ -1,0 +1,44 @@
+#!/bin/sh
+# Run locally before Git sends any commits.
+set -eu
+
+cd "$(git rev-parse --show-toplevel)"
+head=$(git rev-parse HEAD)
+check_push=false
+while read -r local_ref local_oid remote_ref remote_oid; do
+    case "$local_ref" in
+        "(delete)") continue ;;
+    esac
+    if [ "$(git rev-parse "$local_oid^{commit}")" != "$head" ]; then
+        echo "Security check: check out each branch to be pushed and push it separately." >&2
+        exit 1
+    fi
+    check_push=true
+done
+
+[ "$check_push" = true ] || exit 0
+
+if [ -n "$(git status --porcelain)" ]; then
+    echo "Security check: commit or set aside local changes before pushing." >&2
+    exit 1
+fi
+
+if ! git check-ignore -q secrets.properties; then
+    echo "Security check: secrets.properties must be ignored and untracked." >&2
+    exit 1
+fi
+
+credential_files=$(git log -1 --format=%H "$head" --     ':(glob)**/secrets.properties' ':(glob)**/local.properties'     ':(glob)**/*.jks' ':(glob)**/*.keystore' ':(glob)**/*.p12' '.env' ':(glob)**/.env')
+credential_matches=$(git log -m -1 --format=%H     -G 'AIza[A-Za-z0-9_-]{35}|gh[pousr]_[A-Za-z0-9_]{36,}|github_pat_[A-Za-z0-9_]{22,}|(AKIA|ASIA)[A-Z0-9]{16}|[0-9]{8,12}:[A-Za-z0-9_-]{35}|-----BEGIN ([A-Z]+ )*PRIVATE KEY-----'     "$head" --)
+if [ -n "$credential_files$credential_matches" ]; then
+    echo "Security check: possible credentials in outgoing Git history. Review the history locally before pushing." >&2
+    exit 1
+fi
+
+if [ -z "${JAVA_HOME:-}" ] && ! command -v java >/dev/null 2>&1 &&
+    [ -x '/c/Program Files/Android/Android Studio/jbr/bin/java.exe' ]; then
+    export JAVA_HOME='C:/Program Files/Android/Android Studio/jbr'
+fi
+
+echo "Security check: credential patterns passed. Running Android Lint."
+sh ./gradlew :app:lintDebug --console=plain
