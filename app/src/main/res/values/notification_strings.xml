@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reminder_channel">Reminder alerts</string>
+    <string name="reminder_mark_complete">Mark completed</string>
+    <string name="reminder_notification_detail">%1$s\n%2$s</string>
+</resources>
