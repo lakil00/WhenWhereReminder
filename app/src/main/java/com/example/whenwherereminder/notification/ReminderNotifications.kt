@@ -74,13 +74,15 @@ internal class ReminderNotifications(private val context: Context) {
         }
     }
 
-    fun removeObsolete(reminders: List<Reminder>) {
+    fun activeReminderTags(): List<String> =
+        manager.activeNotifications.mapNotNull { it.tag?.takeIf { tag -> tag.startsWith(TAG_PREFIX) } }
+
+    fun removeObsolete(candidateTags: List<String>, reminders: List<Reminder>) {
         val activeTags = reminders.asSequence()
             .filter { it.enabled && it.notified && !it.completed }
             .map(::tag).toSet()
-        for (notification in manager.activeNotifications) {
-            val tag = notification.tag ?: continue
-            if (tag.startsWith(TAG_PREFIX) && tag !in activeTags) manager.cancel(tag, NOTIFICATION_ID)
+        for (tag in candidateTags) {
+            if (tag !in activeTags) manager.cancel(tag, NOTIFICATION_ID)
         }
     }
 
@@ -92,9 +94,9 @@ internal class ReminderNotifications(private val context: Context) {
 
     private fun tag(id: Long, revision: Long): String = "$TAG_PREFIX$id:$revision"
 
-    private companion object {
+    companion object {
         const val CHANNEL = "reminders"
-        const val NOTIFICATION_ID = 1
-        const val TAG_PREFIX = "reminder:"
+        private const val NOTIFICATION_ID = 1
+        private const val TAG_PREFIX = "reminder:"
     }
 }

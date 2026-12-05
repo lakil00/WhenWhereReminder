@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
+import com.example.whenwherereminder.notification.ReminderNotifications
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -30,8 +31,15 @@ internal object MonitoringControl {
             PackageManager.PERMISSION_GRANTED &&
             context.getSystemService(LocationManager::class.java)?.let(LocationManagerCompat::isLocationEnabled) == true &&
             NotificationManagerCompat.from(context).areNotificationsEnabled() &&
-            (Build.VERSION.SDK_INT < 26 || context.getSystemService(NotificationManager::class.java)
-                .getNotificationChannel(MonitoringNotifications.CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE)
+            (Build.VERSION.SDK_INT < 26 || enabledChannels(context))
+
+    @androidx.annotation.RequiresApi(26)
+    private fun enabledChannels(context: Context): Boolean {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        return listOf(MonitoringNotifications.CHANNEL, ReminderNotifications.CHANNEL).none {
+            manager.getNotificationChannel(it)?.importance == NotificationManager.IMPORTANCE_NONE
+        }
+    }
 
     fun requested(context: Context): Boolean =
         context.getSharedPreferences("monitoring", Context.MODE_PRIVATE).getBoolean("requested", false)

@@ -16,10 +16,13 @@ import java.time.ZoneId
 class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val context = applicationContext
+        val notifications = ReminderNotifications(context)
+        // A notification posted after this snapshot must survive reconciliation.
+        val candidateTags = notifications.activeReminderTags()
         val reminders = RoomReminderRepository.create(context).currentReminders()
         val now = System.currentTimeMillis()
         val pending = reminders.pendingWindows(now)
-        ReminderNotifications(context).removeObsolete(reminders)
+        notifications.removeObsolete(candidateTags, reminders)
         removeLegacyGeofences(context)
         scheduleWindowCheck(context, pending.filter { it.window.startMillis > now }.minOfOrNull { it.window.startMillis })
 

@@ -57,6 +57,7 @@ class ReminderNotificationsTest {
             val tag = "reminder:$id:${reminder.revision}"
             try {
                 val notifications = ReminderNotifications(context)
+                val cleanupCandidates = notifications.activeReminderTags().filter { it == tag }
                 assertTrue(repository.claimNotification(id, reminder.revision))
                 assertTrue(notifications.post(reminder))
 
@@ -73,6 +74,9 @@ class ReminderNotificationsTest {
                     "Test description\nTest station",
                     posted.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString(),
                 )
+                notifications.removeObsolete(cleanupCandidates, listOf(reminder))
+                delay(250)
+                assertTrue(manager.activeNotifications.any { it.tag == tag })
                 posted.actions.single().actionIntent.send()
                 withTimeout(20_000) {
                     while (repository.getReminder(id)?.completed != true ||

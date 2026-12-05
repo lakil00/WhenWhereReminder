@@ -1,6 +1,7 @@
 package com.example.whenwherereminder.trigger
 
 import android.annotation.SuppressLint
+import android.app.NotificationManager
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -18,6 +19,8 @@ import androidx.core.content.ContextCompat
 import com.example.whenwherereminder.data.local.RoomReminderRepository
 import com.example.whenwherereminder.domain.engine.LocationEvidence
 import com.example.whenwherereminder.domain.engine.RuleEngine
+import com.example.whenwherereminder.domain.engine.TimeWindow
+import com.example.whenwherereminder.domain.model.Reminder
 import com.example.whenwherereminder.notification.ReminderNotifications
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
@@ -27,6 +30,8 @@ import com.google.android.gms.location.Priority
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -34,6 +39,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class LocationMonitoringService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -55,10 +61,11 @@ class LocationMonitoringService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        ContextCompat.registerReceiver(
-            this, locationSettings, IntentFilter(LocationManager.MODE_CHANGED_ACTION),
-            ContextCompat.RECEIVER_NOT_EXPORTED
-        )
+        val settings = IntentFilter(LocationManager.MODE_CHANGED_ACTION)
+        if (Build.VERSION.SDK_INT >= 28) {
+            settings.addAction(NotificationManager.ACTION_NOTIFICATION_CHANNEL_BLOCK_STATE_CHANGED)
+        }
+        ContextCompat.registerReceiver(this, locationSettings, settings, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -144,7 +151,7 @@ class LocationMonitoringService : Service() {
     }
 
     private suspend fun evaluate(fix: Location) {
-        if (!MonitoringControl.canMonitor(this) || !alerts.canPost()) return
+        if (!MonitoringControl.canMonitor(this)) return
         val ageMillis = (SystemClock.elapsedRealtimeNanos() - fix.elapsedRealtimeNanos) / 1_000_000
         if (ageMillis !in 0L..30_000L) return
         val now = System.currentTimeMillis()
@@ -155,15 +162,30 @@ class LocationMonitoringService : Service() {
                 window, System.currentTimeMillis(), reminder.enabled, reminder.notified, reminder.completed,
                 reminder.radiusMeters, LocationEvidence(now - ageMillis, distance[0].toDouble())
             )
-            if (!eligible || !MonitoringControl.requested(this) || !alerts.canPost() ||
+            if (eligible) deliver(reminder, window)
+        }
+    }
+
+    private suspend fun deliver(reminder: Reminder, window: TimeWindow) {
+        // Finish or release a claimed revision even if Stop monitoring cancels the service scope.
+        withContext(NonCancellable) {
+            if (!collectingLocation || !MonitoringControl.requested(this@LocationMonitoringService) ||
+                !MonitoringControl.canMonitor(this@LocationMonitoringService) ||
                 !repository.claimNotification(reminder.id, reminder.revision)
-            ) continue
-            val current = repository.getReminder(reminder.id)
-            if (current?.revision != reminder.revision || !current.enabled || current.completed || !current.notified) {
-                continue
-            }
-            if (!MonitoringControl.requested(this) || !alerts.post(reminder)) {
-                repository.releaseNotification(reminder.id, reminder.revision)
+            ) return@withContext
+
+            var posted = false
+            try {
+                val current = repository.getReminder(reminder.id)
+                if (current?.revision == reminder.revision && current.enabled && !current.completed && current.notified &&
+                    scope.isActive && MonitoringControl.requested(this@LocationMonitoringService) &&
+                    MonitoringControl.canMonitor(this@LocationMonitoringService) &&
+                    System.currentTimeMillis() in window.startMillis until window.endMillis
+                ) {
+                    posted = alerts.post(current)
+                }
+            } finally {
+                if (!posted) repository.releaseNotification(reminder.id, reminder.revision)
             }
         }
     }
