@@ -34,6 +34,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.whenwherereminder.R
@@ -58,6 +60,8 @@ internal fun EditReminderScreen(
     onSave: (Reminder) -> Unit,
     onCancel: () -> Unit,
 ) {
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     val defaultStart = remember {
         val now = LocalDateTime.now()
         val nextMinute = now.withSecond(0).withNano(0).plusMinutes(1)
@@ -140,7 +144,11 @@ internal fun EditReminderScreen(
         Column(Modifier.fillMaxWidth()) {
             val name = existing?.locationName.takeIf { keepOriginalTarget } ?: selection?.name
             OutlinedButton(
-                onClick = { showLocations = true },
+                onClick = {
+                    focusManager.clearFocus()
+                    keyboard?.hide()
+                    showLocations = true
+                },
                 enabled = !busy && locations.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth(),
             ) {

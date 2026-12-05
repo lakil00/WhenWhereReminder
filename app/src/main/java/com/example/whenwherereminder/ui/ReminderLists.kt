@@ -10,12 +10,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,9 +46,8 @@ internal val timeFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm"
 internal fun ReminderListScreen(
     reminders: List<Reminder>?,
     busy: Boolean,
-    accessReady: Boolean,
-    onSetup: () -> Unit,
-    onEdit: (Long?) -> Unit,
+    monitoringHeader: @Composable () -> Unit,
+    onEdit: (Long) -> Unit,
     onSetEnabled: (Long, Boolean) -> Unit,
     onComplete: (Long) -> Unit,
     onDelete: (Long) -> Unit,
@@ -65,28 +64,20 @@ internal fun ReminderListScreen(
 
     LazyColumn(
         modifier = Modifier.testTag("reminder-list"),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { onEdit(null) }, enabled = !busy) {
-                    Text(stringResource(R.string.new_reminder))
-                }
-                if (!accessReady) {
-                    Text(
-                        stringResource(R.string.setup_needed),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-                OutlinedButton(onClick = onSetup) {
-                    Text(stringResource(R.string.reminder_setup))
-                }
-            }
-        }
+        item { monitoringHeader() }
         when {
             reminders == null -> item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-            reminders.isEmpty() -> item { Text(stringResource(R.string.no_reminders)) }
+            reminders.isEmpty() -> item {
+                Text(
+                    stringResource(R.string.no_reminders),
+                    modifier = Modifier.padding(vertical = 20.dp),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             else -> items(reminders, key = { it.id }) { reminder ->
                 val window = remember(reminder, zone) {
                     TimeWindow.resolve(reminder.date, reminder.startTime, reminder.endTime, zone)
@@ -147,12 +138,25 @@ internal fun ReminderListScreen(
                             reminder.endTime.format(timeFormat),
                         ),
                     )
-                    Text(reminder.locationName)
                     Text(
-                        stringResource(status),
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.labelLarge,
+                        reminder.locationName,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Surface(
+                        modifier = Modifier.padding(top = 4.dp),
+                        shape = MaterialTheme.shapes.small,
+                        color = if (status == R.string.status_active) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = if (status == R.string.status_active) MaterialTheme.colorScheme.onPrimaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                    ) {
+                        Text(
+                            stringResource(status),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
                 }
             }
         }
@@ -227,9 +231,9 @@ private fun ListCard(
     content: @Composable () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Card(modifier.fillMaxWidth()) {
+    OutlinedCard(modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(title, style = MaterialTheme.typography.titleLarge)
             content()
             Row {
                 TextButton(onClick = onEdit, enabled = !busy) { Text(stringResource(editLabel)) }

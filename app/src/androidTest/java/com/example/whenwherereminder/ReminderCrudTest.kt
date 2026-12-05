@@ -8,11 +8,14 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.whenwherereminder.data.local.RoomReminderRepository
 import com.example.whenwherereminder.domain.model.SavedLocation
@@ -39,15 +42,19 @@ class ReminderCrudTest {
         val locationId = runBlocking { repository.saveLocation(location) }
 
         try {
-            compose.onNodeWithText(label(R.string.new_reminder)).performClick()
+            compose.onNodeWithContentDescription(label(R.string.new_reminder)).performClick()
             val title = compose.onNode(hasSetTextAction() and hasText(label(R.string.title)))
             title.performTextReplacement(originalTitle)
             compose.onNodeWithText(label(R.string.choose_location)).performScrollTo().performClick()
             compose.onNodeWithText(location.name).performScrollTo().performClick()
             compose.onNodeWithText(label(R.string.save)).performScrollTo().performClick()
 
-            compose.waitUntil(10_000) {
-                runBlocking { repository.currentReminders().any { it.title == originalTitle } }
+            try {
+                compose.waitUntil(10_000) {
+                    runBlocking { repository.currentReminders().any { it.title == originalTitle } }
+                }
+            } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
+                throw AssertionError(compose.onRoot().printToString(), failure)
             }
             val reminder = runBlocking {
                 repository.currentReminders().single { it.title == originalTitle }

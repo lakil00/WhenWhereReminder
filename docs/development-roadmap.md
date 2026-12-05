@@ -25,3 +25,9 @@ Android SDK platform 37.0, minimum API 24, and target API 37. Gradle Wrapper 9.6
 The debug APK assembled and Android lint succeeded with warnings. All 16 rule engine tests and the starter JVM test passed.
 
 On a USB-connected Samsung SM-S948B running Android 17 (API 37), five standard instrumented tests passed. They covered the app package, Compose reminder creation/edit/deletion, Room database reopening, concurrent notification claims and stale actions, and native notification payload and completion. The separate opt-in live-location check passed on the same phone with the app in the foreground. A reminder centered on the current fix generated a native notification while an active distant reminder did not. See [testing.md](testing.md) for physical movement and background coverage.
+
+## Next-version interface and map
+
+- [x] Show all reminders in a single list with a floating add button.
+- [x] Update the application and status bar icons, and use a consistent light and dark palette.
+- [ ] Select the map provider, then add pin placement and radius preview to the existing location editor.
