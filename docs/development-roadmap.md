@@ -38,3 +38,10 @@ On a USB-connected Samsung SM-S948B running Android 17 (API 37), five standard i
 
 - [x] Add a pre-push hook for credential patterns in Git history and Android Lint.
 - [ ] Add dependency vulnerability and APK scanning before distributing APKs publicly.
+
+## v0.3.0 reminder conditions
+
+- [x] Implement time-only, location-only, AND, and OR reminders.
+- [x] Preserve existing reminders through the Room migration.
+- [x] Verify all four modes, overdue delivery, migration, and OR duplicate prevention on the Android 17 emulator.
+- [x] Verify the new reminder modes on a physical device. The product owner reported all acceptance tests passed on the installed v0.3.0 build.

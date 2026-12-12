@@ -1,5 +1,7 @@
 package com.example.whenwherereminder.domain.engine
 
+import com.example.whenwherereminder.domain.model.Reminder
+import com.example.whenwherereminder.domain.model.ReminderMode
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -24,6 +26,9 @@ data class TimeWindow(val startMillis: Long, val endMillis: Long) {
             return TimeWindow(startMillis, endMillis)
         }
 
+        fun resolveStart(date: LocalDate, start: LocalTime, zone: ZoneId): Long =
+            date.atTime(start).resolveMillis(zone)
+
         private fun LocalDateTime.resolveMillis(zone: ZoneId): Long {
             // A missing wall time begins at the first valid instant after the gap.
             val transition = zone.rules.getTransition(this)
@@ -40,6 +45,32 @@ data class LocationEvidence(val observedAtMillis: Long, val distanceMeters: Doub
 object RuleEngine {
     private const val MAX_LOCATION_AGE_MILLIS = 120_000L
 
+    fun window(reminder: Reminder, zone: ZoneId): TimeWindow? {
+        return TimeWindow.resolve(
+            reminder.date ?: return null,
+            reminder.startTime ?: return null,
+            reminder.endTime ?: return null,
+            zone,
+        )
+    }
+
+    fun start(reminder: Reminder, zone: ZoneId): Long? {
+        if (!reminder.mode.usesTime) return null
+        return TimeWindow.resolveStart(reminder.date ?: return null, reminder.startTime ?: return null, zone)
+    }
+
+    fun pending(reminder: Reminder): Boolean = reminder.enabled && !reminder.completed && !reminder.notified
+
+    fun timeEligible(reminder: Reminder, now: Long, zone: ZoneId): Boolean =
+        (reminder.mode == ReminderMode.TIME || reminder.mode == ReminderMode.OR) &&
+            start(reminder, zone)?.let { now >= it } == true
+
+    fun locationMayTrigger(reminder: Reminder, now: Long, zone: ZoneId): Boolean =
+        reminder.mode.usesLocation && (reminder.mode != ReminderMode.AND || window(reminder, zone)?.contains(now) == true)
+
+    fun locationEligible(reminder: Reminder, now: Long, zone: ZoneId, evidence: LocationEvidence?): Boolean =
+        locationMayTrigger(reminder, now, zone) && withinRadius(now, reminder.radiusMeters, evidence)
+
     fun evaluate(
         window: TimeWindow,
         nowMillis: Long,
@@ -53,6 +84,11 @@ object RuleEngine {
             return false
         }
 
+        return withinRadius(nowMillis, radiusMeters, evidence)
+    }
+
+    private fun withinRadius(nowMillis: Long, radiusMeters: Int, evidence: LocationEvidence?): Boolean {
+        if (radiusMeters <= 0) return false
         val location = evidence ?: return false
         val ageMillis = nowMillis - location.observedAtMillis
         return location.observedAtMillis <= nowMillis &&

@@ -72,7 +72,7 @@ internal class RoomReminderRepository(
                         context.applicationContext,
                         ReminderDatabase::class.java,
                         "reminders.db",
-                    ).build(),
+                    ).addMigrations(MIGRATION_1_2).build(),
                 ).also { instance = it }
             }
     }

@@ -2,16 +2,16 @@
 
 Right time. Right place.
 
-WhenWhereReminder is a local-first Android app that alerts you when you are within a target radius during a reminder's date and time window. Version 0.2.0 adds a Google Maps location picker and refreshes the Material 3 reminder list and app icons.
+WhenWhereReminder is a local-first Android app that supports time-only, location-only, and combined reminders. Use AND for a location within a time window, or OR to alert when the scheduled time is due or the app detects a fresh fix inside the target radius.
 
 ## Use the app
 
-- Tap **+** to create a reminder. Set the date, time window, and target location.
+- Tap **+** to create a reminder. Select a condition and enter its time and location details.
 - Choose a saved location, enter coordinates, use a current fix, or select **Pick on map** to place a pin and preview the radius.
-- Tap **Start monitoring** on the reminder list. Grant precise location and notification access when prompted. Use **Stop monitoring** in the app or its ongoing notification.
+- For location conditions, tap **Start monitoring** on the reminder list. Grant precise location and notification access when prompted. Use **Stop monitoring** in the app or its ongoing notification.
 - Tap a reminder notification to open it, or mark it complete from the notification.
 
-Location availability, battery policies, and Android scheduling can affect delivery. After reboot, follow the resume prompt if monitoring needs to be restarted. Reminder data stays on-device. Google Maps requires internet access to load its map.
+Time-only reminders and the time condition in OR remain due after a missed time and can alert at the next permitted execution opportunity. Location availability, battery policies, and Android scheduling can affect delivery. After reboot, follow the resume prompt if monitoring needs to be restarted. Reminder data stays on-device. Google Maps requires internet access to load its map.
 
 ## Build and install
 

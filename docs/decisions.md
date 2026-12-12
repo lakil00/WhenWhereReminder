@@ -43,3 +43,9 @@ MapLibre Compose offers a provider-independent renderer. Choose separately licen
 Use the tracked `.githooks/pre-push` hook to check the history reachable from the checked-out commit for common credential patterns and sensitive filenames, then run Android Lint against its clean working tree. The hook prints no matching credential values. This is a baseline check. Dependency CVE and APK scans are separate.
 
 Activate it once per clone with `git config --local core.hooksPath .githooks`. Push other branches from their own checkout so lint analyzes the intended source. If a check fails, investigate locally and rerun it before publishing. Local Git hooks only apply to clients that honor hooks and can be bypassed with `--no-verify`.
+
+## Keep due time reminders pending
+
+Time-only and OR reminders use a single local date and time. Their time condition becomes due at that instant and remains due until delivery, completion, or deletion. A disabled reminder can catch up after it is enabled again. Reconciliation on alarm, app resume, reboot, and periodic repair provides delivery opportunities even if the location service is stopped. Scheduling uses inexact alarms and Android controls when background work runs.
+
+Location-only and OR location conditions can match a fresh inside fix as soon as monitoring is active, including the first fix when already inside. AND retains the original inclusive-start, exclusive-end window. Both delivery paths claim the same reminder revision atomically. Room migrates existing records to AND and makes unused time and location fields nullable.

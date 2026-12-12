@@ -10,6 +10,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.whenwherereminder.MainActivity
 import com.example.whenwherereminder.data.local.RoomReminderRepository
 import com.example.whenwherereminder.domain.model.Reminder
+import com.example.whenwherereminder.domain.model.ReminderMode
 import com.example.whenwherereminder.domain.model.SavedLocation
 import com.example.whenwherereminder.trigger.ReminderRuntime
 import com.example.whenwherereminder.trigger.MonitoringControl
@@ -36,7 +37,7 @@ class EmulatorBackgroundTest {
         val label = "Emulator restoration probe"
         for (reminder in repository.currentReminders().filter { it.title == label }) {
             repository.deleteReminder(reminder.id)
-            repository.deleteLocation(reminder.locationId)
+            repository.deleteLocation(requireNotNull(reminder.locationId))
             manager.cancel("reminder:${reminder.id}:${reminder.revision}", 1)
         }
 
@@ -72,7 +73,7 @@ class EmulatorBackgroundTest {
     @Test
     fun observeBackgroundDelivery(): Unit = runBlocking {
         val mode = InstrumentationRegistry.getArguments().getString("backgroundCase")
-        assumeTrue(mode in setOf("entry", "window"))
+        assumeTrue(mode in setOf("entry", "window", "location", "or"))
         check(Build.FINGERPRINT.contains("generic") || Build.HARDWARE.contains("ranchu"))
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
@@ -81,13 +82,25 @@ class EmulatorBackgroundTest {
         val notificationRuntime = ReminderRuntime(context)
         val location = SavedLocation(name = "Emulator target", latitude = 1.29, longitude = 103.83)
         val locationId = repository.saveLocation(location)
-        val start = LocalDateTime.now().plusSeconds(if (mode == "window") 90 else -60).withNano(0)
+        val condition = when (mode) {
+            "location" -> ReminderMode.LOCATION
+            "or" -> ReminderMode.OR
+            else -> ReminderMode.AND
+        }
+        val start = LocalDateTime.now().plusSeconds(
+            when (mode) {
+                "or" -> 45
+                "window" -> 90
+                else -> -60
+            },
+        ).withNano(0)
         val reminderId = repository.saveReminder(
             Reminder(
                 title = "Emulator background probe",
-                date = start.toLocalDate(),
-                startTime = start.toLocalTime(),
-                endTime = start.toLocalTime().plusMinutes(20),
+                date = start.toLocalDate().takeIf { condition.usesTime },
+                startTime = start.toLocalTime().takeIf { condition.usesTime },
+                endTime = start.toLocalTime().plusMinutes(20).takeIf { condition == ReminderMode.AND },
+                mode = condition,
                 locationId = locationId,
                 locationName = location.name,
                 latitude = location.latitude,
@@ -119,6 +132,14 @@ class EmulatorBackgroundTest {
                 Log.i("WWRBackgroundProbe", "BACKGROUND_READY mode=$mode start=$start")
                 withTimeout(if (mode == "window") 180_000 else 60_000) {
                     while (!posted()) delay(350)
+                }
+                if (condition == ReminderMode.OR) {
+                    check(LocalDateTime.now() < start) { "OR notification did not precede its scheduled time" }
+                    val postedAt = manager.activeNotifications.single { it.tag == tag }.postTime
+                    delay(java.time.Duration.between(LocalDateTime.now(), start).toMillis().coerceAtLeast(0) + 500)
+                    notificationRuntime.reconcile()
+                    delay(2_000)
+                    check(manager.activeNotifications.single { it.tag == tag }.postTime == postedAt)
                 }
                 ongoing.actions.single().actionIntent.send()
                 withTimeout(10_000) {

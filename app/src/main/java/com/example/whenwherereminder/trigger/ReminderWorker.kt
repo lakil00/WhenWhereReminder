@@ -8,8 +8,8 @@ import android.os.Build
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.whenwherereminder.data.local.RoomReminderRepository
-import com.example.whenwherereminder.domain.engine.TimeWindow
-import com.example.whenwherereminder.domain.model.Reminder
+import com.example.whenwherereminder.domain.engine.RuleEngine
+import com.example.whenwherereminder.domain.model.ReminderMode
 import com.example.whenwherereminder.notification.ReminderNotifications
 import java.time.ZoneId
 
@@ -19,16 +19,33 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val notifications = ReminderNotifications(context)
         // A notification posted after this snapshot must survive reconciliation.
         val candidateTags = notifications.activeReminderTags()
-        val reminders = RoomReminderRepository.create(context).currentReminders()
+        val repository = RoomReminderRepository.create(context)
+        val reminders = repository.currentReminders()
         val now = System.currentTimeMillis()
-        val pending = reminders.pendingWindows(now)
+        val zone = ZoneId.systemDefault()
+        val pending = reminders.filter(RuleEngine::pending)
         notifications.removeObsolete(candidateTags, reminders)
         removeLegacyGeofences(context)
-        scheduleWindowCheck(context, pending.filter { it.window.startMillis > now }.minOfOrNull { it.window.startMillis })
+        val nextStart = pending.mapNotNull {
+            if (it.mode == ReminderMode.AND && RuleEngine.window(it, zone) == null) null
+            else RuleEngine.start(it, zone)?.takeIf { start -> start > now }
+        }.minOrNull()
+        scheduleWindowCheck(context, nextStart)
+        for (reminder in pending) {
+            if (RuleEngine.timeEligible(reminder, now, zone) && notifications.canPost()) {
+                deliverReminder(repository, notifications, reminder) { current ->
+                    RuleEngine.timeEligible(current, System.currentTimeMillis(), ZoneId.systemDefault())
+                }
+            }
+        }
 
         MonitoringControl.requestRefresh()
         MonitoringControl.restoreDisplay(context)
-        if (pending.isNotEmpty() && MonitoringControl.requested(context) && !MonitoringControl.isRunning()) {
+        val locationPending = repository.currentReminders().any {
+            RuleEngine.pending(it) && it.mode.usesLocation &&
+                (it.mode != ReminderMode.AND || RuleEngine.window(it, zone)?.endMillis?.let { end -> end > now } == true)
+        }
+        if (locationPending && MonitoringControl.requested(context) && !MonitoringControl.isRunning()) {
             MonitoringNotifications(context).showResume()
         }
         return Result.success()
@@ -52,17 +69,5 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         )
         if (startMillis == null) alarm.cancel(callback)
         else alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, startMillis, callback)
-    }
-}
-
-internal data class ScheduledReminder(val reminder: Reminder, val window: TimeWindow)
-
-internal fun List<Reminder>.pendingWindows(now: Long): List<ScheduledReminder> {
-    val zone = ZoneId.systemDefault()
-    return mapNotNull { reminder ->
-        if (!reminder.enabled || reminder.completed || reminder.notified) return@mapNotNull null
-        val window = TimeWindow.resolve(reminder.date, reminder.startTime, reminder.endTime, zone)
-            ?: return@mapNotNull null
-        if (window.endMillis > now) ScheduledReminder(reminder, window) else null
     }
 }

@@ -53,8 +53,11 @@ internal class ReminderNotifications(private val context: Context) {
                 .putExtra(ReminderRuntime.REMINDER_REVISION, reminder.revision),
             PendingIntent.FLAG_IMMUTABLE
         )
-        val detail = if (reminder.description.isBlank()) reminder.locationName
-        else context.getString(R.string.reminder_notification_detail, reminder.description, reminder.locationName)
+        val detail = when {
+            reminder.locationName == null -> reminder.description
+            reminder.description.isBlank() -> reminder.locationName
+            else -> context.getString(R.string.reminder_notification_detail, reminder.description, reminder.locationName)
+        }
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_reminder_notification)
             .setContentTitle(reminder.title)

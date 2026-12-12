@@ -50,9 +50,9 @@ class RoomReminderRepositoryTest {
 
         assertEquals(reminder, repository.currentReminders().single())
         assertEquals(reminder.locationId, repository.locations.first().single().id)
-        assertFalse(repository.deleteLocation(reminder.locationId))
+        assertFalse(repository.deleteLocation(requireNotNull(reminder.locationId)))
         repository.deleteReminder(reminder.id)
-        assertTrue(repository.deleteLocation(reminder.locationId))
+        assertTrue(repository.deleteLocation(requireNotNull(reminder.locationId)))
     }
 
     @Test

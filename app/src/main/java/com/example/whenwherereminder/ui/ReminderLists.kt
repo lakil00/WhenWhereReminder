@@ -31,8 +31,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.whenwherereminder.R
-import com.example.whenwherereminder.domain.engine.TimeWindow
+import com.example.whenwherereminder.domain.engine.RuleEngine
 import com.example.whenwherereminder.domain.model.Reminder
+import com.example.whenwherereminder.domain.model.ReminderMode
 import com.example.whenwherereminder.domain.model.SavedLocation
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -80,14 +81,17 @@ internal fun ReminderListScreen(
             }
             else -> items(reminders, key = { it.id }) { reminder ->
                 val window = remember(reminder, zone) {
-                    TimeWindow.resolve(reminder.date, reminder.startTime, reminder.endTime, zone)
+                    RuleEngine.window(reminder, zone)
                 }
+                val start = RuleEngine.start(reminder, zone)
+                val expired = reminder.mode == ReminderMode.AND && (window == null || now >= window.endMillis)
                 val status = when {
                     reminder.completed -> R.string.status_completed
                     !reminder.enabled -> R.string.status_disabled
                     reminder.notified -> R.string.status_notified
-                    window == null || now >= window.endMillis -> R.string.status_expired
-                    now >= window.startMillis -> R.string.status_active
+                    expired -> R.string.status_expired
+                    reminder.mode.usesLocation && reminder.mode != ReminderMode.AND -> R.string.status_active
+                    start != null && now >= start -> R.string.status_active
                     else -> R.string.status_scheduled
                 }
 
@@ -111,7 +115,7 @@ internal fun ReminderListScreen(
                                     close()
                                     onSetEnabled(reminder.id, !reminder.enabled)
                                 },
-                                enabled = reminder.enabled || window != null && now < window.endMillis,
+                                enabled = reminder.enabled || !expired,
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.mark_complete)) },
@@ -130,19 +134,21 @@ internal fun ReminderListScreen(
                         )
                     },
                 ) {
-                    Text(
-                        stringResource(
-                            R.string.reminder_schedule,
-                            reminder.date.format(dayFormat),
-                            reminder.startTime.format(timeFormat),
-                            reminder.endTime.format(timeFormat),
-                        ),
-                    )
-                    Text(
-                        reminder.locationName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Text(stringResource(reminder.mode.label))
+                    val date = reminder.date
+                    val startTime = reminder.startTime
+                    val endTime = reminder.endTime
+                    if (date != null && startTime != null) {
+                        Text(
+                            if (endTime != null) stringResource(
+                                R.string.reminder_schedule, date.format(dayFormat),
+                                startTime.format(timeFormat), endTime.format(timeFormat),
+                            ) else stringResource(R.string.reminder_at, date.format(dayFormat), startTime.format(timeFormat)),
+                        )
+                    }
+                    reminder.locationName?.let {
+                        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     Surface(
                         modifier = Modifier.padding(top = 4.dp),
                         shape = MaterialTheme.shapes.small,

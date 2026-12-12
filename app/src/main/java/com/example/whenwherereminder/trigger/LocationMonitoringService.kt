@@ -19,8 +19,7 @@ import androidx.core.content.ContextCompat
 import com.example.whenwherereminder.data.local.RoomReminderRepository
 import com.example.whenwherereminder.domain.engine.LocationEvidence
 import com.example.whenwherereminder.domain.engine.RuleEngine
-import com.example.whenwherereminder.domain.engine.TimeWindow
-import com.example.whenwherereminder.domain.model.Reminder
+import java.time.ZoneId
 import com.example.whenwherereminder.notification.ReminderNotifications
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
@@ -31,7 +30,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -39,7 +37,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class LocationMonitoringService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -98,12 +95,17 @@ class LocationMonitoringService : Service() {
                             break
                         }
                         val now = System.currentTimeMillis()
-                        val windows = reminders.pendingWindows(now)
-                        val locating = windows.any { it.window.startMillis <= now }
+                        val zone = ZoneId.systemDefault()
+                        val pending = reminders.filter(RuleEngine::pending)
+                        val locating = pending.any { RuleEngine.locationMayTrigger(it, now, zone) }
                         if (!setCollecting(locating)) break
-                        val boundary = windows.minOfOrNull {
-                            if (it.window.startMillis > now) it.window.startMillis else it.window.endMillis
-                        }
+                        val boundary = pending.mapNotNull { RuleEngine.window(it, zone) }.mapNotNull {
+                            when {
+                                it.startMillis > now -> it.startMillis
+                                it.endMillis > now -> it.endMillis
+                                else -> null
+                            }
+                        }.minOrNull()
                         delay((boundary?.minus(now) ?: 60_000L).coerceIn(1L, 60_000L))
                     }
                 }
@@ -156,36 +158,20 @@ class LocationMonitoringService : Service() {
         if (ageMillis !in 0L..30_000L) return
         val now = System.currentTimeMillis()
         val distance = FloatArray(1)
-        for ((reminder, window) in repository.currentReminders().pendingWindows(now)) {
-            Location.distanceBetween(fix.latitude, fix.longitude, reminder.latitude, reminder.longitude, distance)
-            val eligible = RuleEngine.evaluate(
-                window, System.currentTimeMillis(), reminder.enabled, reminder.notified, reminder.completed,
-                reminder.radiusMeters, LocationEvidence(now - ageMillis, distance[0].toDouble())
-            )
-            if (eligible) deliver(reminder, window)
-        }
-    }
-
-    private suspend fun deliver(reminder: Reminder, window: TimeWindow) {
-        // Finish or release a claimed revision even if Stop monitoring cancels the service scope.
-        withContext(NonCancellable) {
-            if (!collectingLocation || !MonitoringControl.requested(this@LocationMonitoringService) ||
-                !MonitoringControl.canMonitor(this@LocationMonitoringService) ||
-                !repository.claimNotification(reminder.id, reminder.revision)
-            ) return@withContext
-
-            var posted = false
-            try {
-                val current = repository.getReminder(reminder.id)
-                if (current?.revision == reminder.revision && current.enabled && !current.completed && current.notified &&
-                    scope.isActive && MonitoringControl.requested(this@LocationMonitoringService) &&
-                    MonitoringControl.canMonitor(this@LocationMonitoringService) &&
-                    System.currentTimeMillis() in window.startMillis until window.endMillis
-                ) {
-                    posted = alerts.post(current)
+        val zone = ZoneId.systemDefault()
+        for (reminder in repository.currentReminders()) {
+            if (!RuleEngine.pending(reminder) || !RuleEngine.locationMayTrigger(reminder, now, zone)) continue
+            val latitude = reminder.latitude ?: continue
+            val longitude = reminder.longitude ?: continue
+            Location.distanceBetween(fix.latitude, fix.longitude, latitude, longitude, distance)
+            val evidence = LocationEvidence(now - ageMillis, distance[0].toDouble())
+            if (RuleEngine.locationEligible(reminder, now, zone, evidence)) {
+                deliverReminder(repository, alerts, reminder) { current ->
+                    scope.isActive && collectingLocation &&
+                        MonitoringControl.requested(this@LocationMonitoringService) &&
+                        MonitoringControl.canMonitor(this@LocationMonitoringService) &&
+                        RuleEngine.locationEligible(current, System.currentTimeMillis(), ZoneId.systemDefault(), evidence)
                 }
-            } finally {
-                if (!posted) repository.releaseNotification(reminder.id, reminder.revision)
             }
         }
     }

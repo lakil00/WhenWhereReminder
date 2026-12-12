@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.example.whenwherereminder.R
+import com.example.whenwherereminder.notification.ReminderNotifications
 import com.example.whenwherereminder.trigger.MonitoringControl
 
 private const val REMINDERS = "reminders"
@@ -61,6 +62,7 @@ internal fun ReminderApp(activity: ComponentActivity, model: ReminderViewModel) 
     var monitoringError by rememberSaveable { mutableStateOf(false) }
     var missingReminder by rememberSaveable { mutableStateOf(false) }
     val access = rememberReminderAccess(activity, accessRefresh, model::refreshAccess)
+    val reminderAlertsEnabled = key(accessRefresh) { ReminderNotifications(activity).canPost() }
 
     LaunchedEffect(request, reminders) {
         val id = request ?: return@LaunchedEffect
@@ -175,6 +177,11 @@ internal fun ReminderApp(activity: ComponentActivity, model: ReminderViewModel) 
                         reminders = reminders,
                         busy = operation.busy,
                         monitoringHeader = {
+                            if (!reminderAlertsEnabled) {
+                                TextButton(onClick = access.requestNotifications) {
+                                    Text(stringResource(R.string.time_notifications_needed))
+                                }
+                            }
                             MonitoringSummary(
                                 monitoring = monitoring,
                                 accessReady = access.ready,

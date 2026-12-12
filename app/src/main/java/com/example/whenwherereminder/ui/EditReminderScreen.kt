@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.example.whenwherereminder.R
 import com.example.whenwherereminder.domain.engine.TimeWindow
 import com.example.whenwherereminder.domain.model.Reminder
+import com.example.whenwherereminder.domain.model.ReminderMode
 import com.example.whenwherereminder.domain.model.SavedLocation
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -82,11 +83,13 @@ internal fun EditReminderScreen(
     var endValue by rememberSaveable {
         mutableStateOf((existing?.endTime ?: defaultStart.plusHours(1).toLocalTime()).toString())
     }
+    var mode by rememberSaveable { mutableStateOf(existing?.mode ?: ReminderMode.AND) }
+    var showModes by remember { mutableStateOf(false) }
     val date = LocalDate.parse(dateValue)
     val start = LocalTime.parse(startValue)
     val end = LocalTime.parse(endValue)
     var selectedId by rememberSaveable { mutableStateOf(existing?.locationId) }
-    var keepOriginalTarget by rememberSaveable { mutableStateOf(existing != null) }
+    var keepOriginalTarget by rememberSaveable { mutableStateOf(existing?.mode?.usesLocation == true) }
     var radius by rememberSaveable {
         mutableStateOf((existing?.radiusMeters ?: 250).toString())
     }
@@ -130,47 +133,65 @@ internal fun EditReminderScreen(
             minLines = 2,
             enabled = !busy,
         )
-        OutlinedButton(onClick = { picker = 1 }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.date_label, date.format(dayFormat)))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = { picker = 2 }, enabled = !busy, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.start_time_label, start.format(timeFormat)))
-            }
-            OutlinedButton(onClick = { picker = 3 }, enabled = !busy, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.end_time_label, end.format(timeFormat)))
-            }
-        }
         Column(Modifier.fillMaxWidth()) {
-            val name = existing?.locationName.takeIf { keepOriginalTarget } ?: selection?.name
-            OutlinedButton(
-                onClick = {
-                    focusManager.clearFocus()
-                    keyboard?.hide()
-                    showLocations = true
-                },
-                enabled = !busy && locations.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(name?.let { stringResource(R.string.location_label, it) }
-                    ?: stringResource(R.string.choose_location))
+            OutlinedButton(onClick = { showModes = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.reminder_mode, stringResource(mode.label)))
             }
-            DropdownMenu(expanded = showLocations, onDismissRequest = { showLocations = false }) {
-                locations.forEach { location ->
-                    DropdownMenuItem(
-                        text = { Text(location.name) },
-                        onClick = {
-                            selectLocation(location)
-                            showLocations = false
-                        },
-                    )
+            DropdownMenu(expanded = showModes, onDismissRequest = { showModes = false }) {
+                ReminderMode.entries.forEach { option ->
+                    DropdownMenuItem(text = { Text(stringResource(option.label)) }, onClick = {
+                        mode = option
+                        error = null
+                        showModes = false
+                    })
                 }
             }
-            TextButton(onClick = onNewLocation, enabled = !busy) {
-                Text(stringResource(R.string.add_location))
+        }
+        if (mode.usesTime) {
+            OutlinedButton(onClick = { picker = 1 }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.date_label, date.format(dayFormat)))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { picker = 2 }, enabled = !busy, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.start_time_label, start.format(timeFormat)))
+                }
+                if (mode == ReminderMode.AND) OutlinedButton(onClick = { picker = 3 }, enabled = !busy, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.end_time_label, end.format(timeFormat)))
+                }
             }
         }
-        RadiusField(radius = radius, onChange = { radius = it }, enabled = !busy)
+        if (mode.usesLocation) {
+            Column(Modifier.fillMaxWidth()) {
+                val name = existing?.locationName.takeIf { keepOriginalTarget } ?: selection?.name
+                OutlinedButton(
+                    onClick = {
+                        focusManager.clearFocus()
+                        keyboard?.hide()
+                        showLocations = true
+                    },
+                    enabled = !busy && locations.isNotEmpty(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(name?.let { stringResource(R.string.location_label, it) }
+                        ?: stringResource(R.string.choose_location))
+                }
+                DropdownMenu(expanded = showLocations, onDismissRequest = { showLocations = false }) {
+                    locations.forEach { location ->
+                        DropdownMenuItem(
+                            text = { Text(location.name) },
+                            onClick = {
+                                selectLocation(location)
+                                showLocations = false
+                            },
+                        )
+                    }
+                }
+                TextButton(onClick = onNewLocation, enabled = !busy) {
+                    Text(stringResource(R.string.add_location))
+                }
+            }
+            RadiusField(radius = radius, onChange = { radius = it }, enabled = !busy)
+        }
         error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
@@ -179,27 +200,29 @@ internal fun EditReminderScreen(
                     val meters = radius.trim().toIntOrNull()
                     error = when {
                         title.isBlank() -> R.string.enter_title
-                        window == null -> R.string.invalid_time_range
-                        window.endMillis <= System.currentTimeMillis() -> R.string.window_expired
-                        selection == null -> R.string.choose_location_error
-                        meters == null || meters <= 0 -> R.string.invalid_radius
+                        mode == ReminderMode.AND && window == null -> R.string.invalid_time_range
+                        mode == ReminderMode.AND && window != null && window.endMillis <= System.currentTimeMillis() -> R.string.window_expired
+                        mode.usesLocation && selection == null -> R.string.choose_location_error
+                        mode.usesLocation && (meters == null || meters <= 0) -> R.string.invalid_radius
                         else -> null
                     }
-                    if (error == null && selection != null && meters != null) {
-                        val target = existing?.takeIf { keepOriginalTarget }
+                    if (error == null) {
+                        val selected = selection.takeIf { mode.usesLocation }
+                        val target = existing?.takeIf { mode.usesLocation && keepOriginalTarget }
                         onSave(
                             Reminder(
                                 id = existing?.id ?: 0,
                                 title = title.trim(),
                                 description = description.trim(),
-                                date = date,
-                                startTime = start,
-                                endTime = end,
-                                locationId = selection.id,
-                                locationName = target?.locationName ?: selection.name,
-                                latitude = target?.latitude ?: selection.latitude,
-                                longitude = target?.longitude ?: selection.longitude,
-                                radiusMeters = meters,
+                                date = date.takeIf { mode.usesTime },
+                                startTime = start.takeIf { mode.usesTime },
+                                endTime = end.takeIf { mode == ReminderMode.AND },
+                                locationId = selected?.id,
+                                locationName = target?.locationName ?: selected?.name,
+                                latitude = target?.latitude ?: selected?.latitude,
+                                longitude = target?.longitude ?: selected?.longitude,
+                                radiusMeters = if (mode.usesLocation) checkNotNull(meters) else 250,
+                                mode = mode,
                                 enabled = existing?.enabled ?: true,
                             ),
                         )
@@ -279,3 +302,11 @@ private fun PickTime(label: Int, value: LocalTime, onDismiss: () -> Unit, onSele
         },
     )
 }
+
+internal val ReminderMode.label: Int
+    get() = when (this) {
+        ReminderMode.AND -> R.string.mode_and
+        ReminderMode.TIME -> R.string.mode_time
+        ReminderMode.LOCATION -> R.string.mode_location
+        ReminderMode.OR -> R.string.mode_or
+    }

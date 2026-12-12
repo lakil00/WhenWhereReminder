@@ -1,0 +1,9 @@
+<resources>
+    <string name="reminder_mode">Condition: %1$s</string>
+    <string name="mode_and">Time window and location</string>
+    <string name="mode_time">Time only</string>
+    <string name="mode_location">Location only</string>
+    <string name="mode_or">Time or location</string>
+    <string name="reminder_at">%1$s at %2$s</string>
+    <string name="time_notifications_needed">Enable notifications to receive reminders.</string>
+</resources>
