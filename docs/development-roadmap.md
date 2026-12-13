@@ -45,3 +45,11 @@ On a USB-connected Samsung SM-S948B running Android 17 (API 37), five standard i
 - [x] Preserve existing reminders through the Room migration.
 - [x] Verify all four modes, overdue delivery, migration, and OR duplicate prevention on the Android 17 emulator.
 - [x] Verify the new reminder modes on a physical device. The product owner reported all acceptance tests passed on the installed v0.3.0 build.
+
+## Place search
+
+- [x] Check address, transit station, and business branch queries with Android Geocoder on the emulator.
+- [x] Add place-name and address search, result selection, and pin preview to the map picker.
+- [x] Verify place search on a physical device, as reported by the product owner.
+- [x] Center new blank map drafts on a recent device fix when precise foreground location is available. The product owner confirmed this on a physical device.
+- [ ] Verify offline alert delivery from a searched location on a physical device.

@@ -97,6 +97,7 @@ internal fun EditLocationDialog(
             initialLatitude = latitude.trim().toDoubleOrNull(),
             initialLongitude = longitude.trim().toDoubleOrNull(),
             initialRadius = radius,
+            canCenterOnCurrentLocation = existing == null && access.precise && access.locationEnabled,
             onDismiss = { pickingOnMap = false },
             onConfirm = { point, meters ->
                 latitude = point.latitude.toString()

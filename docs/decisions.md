@@ -49,3 +49,9 @@ Activate it once per clone with `git config --local core.hooksPath .githooks`. P
 Time-only and OR reminders use a single local date and time. Their time condition becomes due at that instant and remains due until delivery, completion, or deletion. A disabled reminder can catch up after it is enabled again. Reconciliation on alarm, app resume, reboot, and periodic repair provides delivery opportunities even if the location service is stopped. Scheduling uses inexact alarms and Android controls when background work runs.
 
 Location-only and OR location conditions can match a fresh inside fix as soon as monitoring is active, including the first fix when already inside. AND retains the original inclusive-start, exclusive-end window. Both delivery paths claim the same reminder revision atomically. Room migrates existing records to AND and makes unused time and location fields nullable.
+
+## Search for saved places with Android Geocoder
+
+Use explicit searches through Android Geocoder from the existing map picker. The device's geocoding service receives the query, and availability and result quality can vary. Keep queries and alternatives transient. Selecting a result moves the pin, and saving uses the existing user-specific local location record. The app neither shares saved results across users nor uses saved records to answer later searches. Policy documentation is linked in the testing guide.
+
+For a new blank location draft, request a bounded foreground position fix to set the initial map camera when precise location is already granted. Keep entered coordinates and existing saved targets as the starting view. Camera centering does not select or save a location.

@@ -9,3 +9,4 @@
 - Persist reminders, saved locations, and execution state locally. Support screen-off operation and recovery after normal process death where Android permits it. Restore reminder schedules after reboot and surface any required user action to resume location monitoring.
 - Explain progressive permission requests and show diagnostics for unavailable background functionality. Keep reminder data on-device and retain no location history.
 - Acceptance requires a successful build, passing rule tests, and observed physical-device results for installation, CRUD, persistence, notification eligibility, duplicate prevention, completion, screen-off delivery, and reboot restoration.
+- Search by place name or address in the map picker. Selecting a result moves the map and previews the pin before saving. Center a new blank draft on the current position when a recent fix and precise location access are available.

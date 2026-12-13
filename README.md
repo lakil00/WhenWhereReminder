@@ -30,3 +30,11 @@ adb -s DEVICE_SERIAL install -r app/build/outputs/apk/debug/app-debug.apk
 Activate the local Git hook with `git config --local core.hooksPath .githooks` after cloning. It checks reachable commit history for common credential patterns and runs Android Lint on the clean, checked-out branch before pushing. Keep credentials, personal coordinates, signing files, and generated APKs out of Git.
 
 See [requirements](docs/requirements.md), [architecture](docs/architecture.md), [roadmap](docs/development-roadmap.md), [testing](docs/testing.md), and [decisions](docs/decisions.md).
+
+## Place search and map starting position
+
+In **Pick on map**, use **Search for a place** to find a name or address. Choose a result, review the pin and radius, then save the location. Search availability depends on the device's Android Geocoder and network. For a new blank draft, the map centers on a recent device fix when precise foreground location is available. You still choose the pin to save.
+
+## License
+
+Project source code is available under the [MIT License](LICENSE). Third-party dependencies retain their own licenses.

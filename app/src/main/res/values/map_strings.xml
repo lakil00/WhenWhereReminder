@@ -6,4 +6,11 @@
     <string name="map_slow">The map is taking longer to load. Check your connection or return to enter coordinates.</string>
     <string name="map_not_configured">This build has no map key. Enter coordinates or use your current location.</string>
     <string name="use_map_location">Use this location</string>
+    <string name="place_search_open">Search for a place</string>
+    <string name="place_search_query">Place name or address</string>
+    <string name="place_search_submit">Search</string>
+    <string name="place_search_busy">Searching…</string>
+    <string name="place_search_empty">No places found. Try adding a city or a more specific address.</string>
+    <string name="place_search_failed">Search is unavailable. Check your connection or place a pin on the map.</string>
+    <string name="place_search_unavailable">This device does not support place search. Use a map pin instead.</string>
 </resources>
